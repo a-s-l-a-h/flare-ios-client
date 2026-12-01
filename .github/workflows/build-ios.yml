@@ -29,9 +29,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build
-          key: ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml', '**/*.swift') }}
+          key: ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml', 'FlareApp/Info.plist', '**/*.swift', '**/*.json') }}
           restore-keys: |
-            ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml') }}
+            ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml', 'FlareApp/Info.plist') }}
             ${{ runner.os }}-deriveddata-
 
       - name: Install XcodeGen
@@ -54,9 +54,18 @@ jobs:
             -clonedSourcePackagesDirPath .spm_packages \
             -derivedDataPath build
 
+      - name: Verify Info.plist survived
+        run: |
+          PLIST="build/Build/Products/Debug-iphonesimulator/FlareApp.app/Info.plist"
+          plutil -p "$PLIST" | grep -E "UILaunchScreen|UIApplicationSceneManifest|NSAppTransportSecurity"
+          plutil -p "$PLIST" | grep -q "UILaunchScreen"
+          plutil -p "$PLIST" | grep -q "UIApplicationSceneManifest"
+          plutil -p "$PLIST" | grep -q "NSAppTransportSecurity"
+
       - name: Package .app to ZIP
         run: |
           cd build/Build/Products/Debug-iphonesimulator
+          rm -f FlareApp.zip
           zip -r FlareApp.zip FlareApp.app
 
       - name: Upload Simulator Build Artifact
