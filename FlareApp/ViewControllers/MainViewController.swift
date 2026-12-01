@@ -13,6 +13,8 @@ class MainViewController: UIViewController {
         let titleLabel = UILabel()
         titleLabel.text = "🔥 Flare Dev Client (iOS)"
         titleLabel.font = .systemFont(ofSize: 26, weight: .bold)
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.7
         titleLabel.textAlignment = .center
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(titleLabel)

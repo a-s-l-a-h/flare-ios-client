@@ -12,14 +12,14 @@ targets:
     type: application
     platform: iOS
     sources:
-      - FlareApp
+      - path: FlareApp
+        excludes:
+          - "Info.plist"
     dependencies:
       - package: FlareClient
         product: FlareClient
       - package: FlareClient
         product: FlareClientExtensionsBuiltin
-    info:
-      path: FlareApp/Info.plist
     settings:
       TARGETED_DEVICE_FAMILY: "1,2"
       SWIFT_VERSION: "5.9"

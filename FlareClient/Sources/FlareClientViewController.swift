@@ -62,6 +62,11 @@ public class FlareClientViewController: UIViewController, FlareDivActionCallback
 
     private var transitionOverlay = TransitionOverlayView()
     private var ambientIsland = AmbientIslandView()
+        // Colour band under the home indicator so the bottom bar looks flush with the screen edge.
+    private let bottomSafeAreaFill = UIView()
+    private var bottomBarHiddenObservation: NSKeyValueObservation?
+    private static let COLOR_BAR_LIGHT = UIColor.white                                            // matches bottom_bar.json (#ffffff)
+    private static let COLOR_BAR_DARK  = UIColor(red: 28/255, green: 28/255, blue: 46/255, alpha: 1) // matches bottom_bar.json (#1c1c2e)
 
     private var divKitComponents: DivKitComponents!
     private var clientPluginEngine: FlareClientPluginEngine!
@@ -155,6 +160,22 @@ public class FlareClientViewController: UIViewController, FlareDivActionCallback
             transitionOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             transitionOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+
+                flContent.clipsToBounds = true
+
+        bottomSafeAreaFill.translatesAutoresizingMaskIntoConstraints = false
+        bottomSafeAreaFill.backgroundColor = isDarkMode ? Self.COLOR_BAR_DARK : Self.COLOR_BAR_LIGHT
+        view.insertSubview(bottomSafeAreaFill, at: 0)
+        NSLayoutConstraint.activate([
+            bottomSafeAreaFill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            bottomSafeAreaFill.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bottomSafeAreaFill.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bottomSafeAreaFill.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        // Hide the band whenever the bar is hidden (scaffold hide, error overlay, etc.)
+        bottomBarHiddenObservation = flBottomBar.observe(\.isHidden, options: [.initial, .new]) { [weak self] bar, _ in
+            self?.bottomSafeAreaFill.isHidden = bar.isHidden
+        }
 
         contentMount = Mount(region: "content", container: flContent)
         persistentMounts["bottom_bar"] = Mount(region: "bottom_bar", container: flBottomBar)
@@ -682,6 +703,7 @@ public class FlareClientViewController: UIViewController, FlareDivActionCallback
             view.backgroundColor = newColor
             contentMount.container.backgroundColor = newColor
             persistentMounts["bottom_bar"]?.container.backgroundColor = newColor
+            bottomSafeAreaFill.backgroundColor = next ? Self.COLOR_BAR_DARK : Self.COLOR_BAR_LIGHT
             return
         }
 
