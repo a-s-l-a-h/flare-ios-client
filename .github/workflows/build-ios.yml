@@ -7,15 +7,15 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode 26.2
+      - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.2'
+          xcode-version: latest-stable
 
       - name: Cache SPM packages
         uses: actions/cache@v4
@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build
-          key: ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml', '**/*.swift') }}
+          key: ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml', 'FlareApp/Info.plist', '**/*.swift') }}
           restore-keys: |
             ${{ runner.os }}-deriveddata-${{ hashFiles('Package.swift', 'project.yml') }}
             ${{ runner.os }}-deriveddata-
@@ -53,6 +53,11 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             -clonedSourcePackagesDirPath .spm_packages \
             -derivedDataPath build
+
+      - name: Verify Info.plist survived
+        run: |
+          plutil -p build/Build/Products/Debug-iphonesimulator/FlareApp.app/Info.plist \
+            | grep -E "UILaunchScreen|UIApplicationSceneManifest|NSAppTransportSecurity"
 
       - name: Package .app to ZIP
         run: |
