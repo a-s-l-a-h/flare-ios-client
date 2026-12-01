@@ -6,25 +6,26 @@ public final class FlareClientPluginEngine {
 
     public typealias MountLivenessCheck = (_ screenName: String) -> Bool
     public typealias ClientActionFirer = (_ actionName: String, _ originScreenName: String?) -> Void
+    public typealias VariableSetter = (_ name: String, _ value: Any?) -> Void
 
     private weak var host: UIViewController?
-    private let variablesStorage: DivVariablesStorage
     private let context: FlareClientPluginContext
     private let livenessCheck: MountLivenessCheck
     private let actionFirer: ClientActionFirer
+    private let setVariable: VariableSetter
 
     public init(
         host: UIViewController,
-        variablesStorage: DivVariablesStorage,
         context: FlareClientPluginContext,
         livenessCheck: @escaping MountLivenessCheck,
-        actionFirer: @escaping ClientActionFirer
+        actionFirer: @escaping ClientActionFirer,
+        setVariable: @escaping VariableSetter
     ) {
         self.host = host
-        self.variablesStorage = variablesStorage
         self.context = context
         self.livenessCheck = livenessCheck
         self.actionFirer = actionFirer
+        self.setVariable = setVariable
     }
 
     private class ClosurePluginCallback: FlareClientPluginCallback {
@@ -113,9 +114,7 @@ public final class FlareClientPluginEngine {
         }
 
         let projectedEnvelope = applyExpectFieldsProjection(result: result, expectFields: expectFields)
-        let varName = DivVariableName(rawValue: resultVar)
-        let divDict = toDivDictionary(projectedEnvelope)
-        variablesStorage.set(variables: [varName: .dict(divDict)], triggerUpdate: true)
+        setVariable(resultVar, projectedEnvelope)
 
         let actionToFire: String?
         switch result.status {
@@ -176,9 +175,11 @@ public final class FlareClientPluginEngine {
     }
 
     private func showNotFoundToast() {
-        guard let host = self.host else { return }
-        let alert = UIAlertController(title: nil, message: "This feature isn't available", preferredStyle: .alert)
-        host.present(alert, animated: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { alert.dismiss(animated: true) }
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.host else { return }
+            let alert = UIAlertController(title: nil, message: "This feature isn't available", preferredStyle: .alert)
+            host.present(alert, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { alert.dismiss(animated: true) }
+        }
     }
 }

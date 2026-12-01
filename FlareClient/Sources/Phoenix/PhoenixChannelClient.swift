@@ -93,6 +93,7 @@ public class PhoenixChannelClient {
         private var timeoutItem: DispatchWorkItem?
         private var hookStatuses = [String]()
         private var hookCallbacks = [MessageCallback]()
+        private let hookLock = NSLock()
 
         init(channel: PhoenixChannel, event: String, payload: [String: Any]?, timeoutMs: TimeInterval) {
             self.channel = channel
@@ -103,15 +104,16 @@ public class PhoenixChannelClient {
 
         @discardableResult
         public func receive(_ status: String, callback: @escaping MessageCallback) -> PhoenixPush {
-            if let resp = receivedResp {
-                let received = resp["status"] as? String ?? ""
-                if received == status {
-                    let response = resp["response"] as? [String: Any] ?? [:]
-                    callback(response, ref, nil)
-                }
-            }
+            hookLock.lock()
+            let resp = receivedResp
             hookStatuses.append(status)
             hookCallbacks.append(callback)
+            hookLock.unlock()
+
+            if let resp = resp, (resp["status"] as? String ?? "") == status {
+                let response = resp["response"] as? [String: Any] ?? [:]
+                callback(response, ref, nil)
+            }
             return self
         }
 
@@ -154,7 +156,6 @@ public class PhoenixChannelClient {
                 guard let self = self else { return }
                 self.cancelRefEvent()
                 self.cancelTimeout()
-                self.receivedResp = replyPayload
                 self.matchReceive(resp: replyPayload)
             }
 
@@ -186,7 +187,9 @@ public class PhoenixChannelClient {
             cancelTimeout()
             ref = nil
             refEvent = nil
+            hookLock.lock()
             receivedResp = nil
+            hookLock.unlock()
             isSent = false
         }
 
@@ -194,12 +197,21 @@ public class PhoenixChannelClient {
             guard let resp = resp else { return }
             let status = resp["status"] as? String ?? ""
             let response = resp["response"] as? [String: Any] ?? [:]
-            for i in 0..<hookStatuses.count where hookStatuses[i] == status {
-                hookCallbacks[i](response, ref, nil)
+            // Record the reply and snapshot hooks atomically, so a concurrent receive()
+            // fires a callback exactly once.
+            hookLock.lock()
+            receivedResp = resp
+            let statuses = hookStatuses
+            let callbacks = hookCallbacks
+            hookLock.unlock()
+            for i in 0..<statuses.count where statuses[i] == status {
+                callbacks[i](response, ref, nil)
             }
         }
 
         func hasReceived(_ status: String) -> Bool {
+            hookLock.lock()
+            defer { hookLock.unlock() }
             return (receivedResp?["status"] as? String) == status
         }
     }
@@ -220,7 +232,16 @@ public class PhoenixChannelClient {
 
         private var bindings = [Binding]()
         private var nextBindingId = 0
+        private let bindingIdLock = NSLock()
         private var joinedOnce = false
+
+        private func allocBindingId() -> Int {
+            bindingIdLock.lock()
+            defer { bindingIdLock.unlock() }
+            let id = nextBindingId
+            nextBindingId += 1
+            return id
+        }
         private var joinPush: PhoenixPush!
         private var pushBuffer = [PhoenixPush]()
         private var rejoinTimer: RetryTimer!
@@ -343,8 +364,7 @@ public class PhoenixChannelClient {
 
         @discardableResult
         public func on(event: String, callback: @escaping MessageCallback) -> Int {
-            let id = nextBindingId
-            nextBindingId += 1
+            let id = allocBindingId()
             socket?.queue.async { [weak self] in
                 self?.bindings.append(Binding(event: event, id: id, callback: callback))
             }
@@ -368,8 +388,7 @@ public class PhoenixChannelClient {
         public var isLeaving: Bool { return state == .leaving }
 
         func addBinding(event: String, callback: @escaping MessageCallback) -> Int {
-            let id = nextBindingId
-            nextBindingId += 1
+            let id = allocBindingId()
             bindings.append(Binding(event: event, id: id, callback: callback))
             return id
         }
@@ -521,7 +540,10 @@ public class PhoenixChannelClient {
         }
 
         public func shutdown() {
-            disconnect { [weak self] in self?.urlSession?.invalidateAndCancel() }
+            disconnect { [weak self] in
+                self?.urlSession?.invalidateAndCancel()
+                self?.urlSession = nil
+            }
         }
 
         public func onActivityPause() {
@@ -594,8 +616,10 @@ public class PhoenixChannelClient {
             let clock = connectClock
             guard let url = URL(string: buildUrl()) else { return }
 
-            let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
-            self.urlSession = session
+            if self.urlSession == nil {
+                self.urlSession = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            }
+            guard let session = self.urlSession else { return }
             let task = session.webSocketTask(with: url)
             self.wsTask = task
             task.resume()
@@ -606,7 +630,7 @@ public class PhoenixChannelClient {
             task.receive { [weak self] result in
                 guard let self = self else { return }
                 self.queue.async {
-                    if clock != self.connectClock { return }
+                    guard clock == self.connectClock, self.wsTask === task else { return }
                     switch result {
                     case .success(let message):
                         switch message {

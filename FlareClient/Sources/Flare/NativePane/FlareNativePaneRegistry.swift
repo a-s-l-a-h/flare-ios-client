@@ -7,8 +7,12 @@ public final class FlareNativePaneRegistry {
     private init() {}
 
     public static func register(_ provider: FlareNativePaneProvider) {
+        guard !provider.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         lock.lock()
         defer { lock.unlock() }
+        if providers[provider.id] != nil {
+            print("[FlareNativePaneRegistry] pane '\(provider.id)' overridden by app-level registration")
+        }
         providers[provider.id] = provider
     }
 

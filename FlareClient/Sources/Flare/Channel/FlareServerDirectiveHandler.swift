@@ -26,9 +26,11 @@ public final class FlareServerDirectiveHandler {
                 let title = payload["title"] as? String ?? ""
                 let message = payload["message"] as? String ?? ""
                 let button = payload["button"] as? String ?? "OK"
-                let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: button, style: .default, handler: nil))
-                viewController.present(alert, animated: true)
+                DispatchQueue.main.async {
+                    let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: button, style: .default, handler: nil))
+                    viewController.present(alert, animated: true)
+                }
             case "store_login_token":
                 if let token = payload["token"] as? String {
                     storeToken(token)

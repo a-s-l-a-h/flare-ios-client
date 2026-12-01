@@ -44,9 +44,11 @@ public final class ShowAlertTask: FlareClientTask {
         let title = params["title"] as? String ?? ""
         let message = params["message"] as? String ?? ""
         let button = params["button"] as? String ?? "OK"
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: button, style: .default))
-        host.present(alert, animated: true)
+        DispatchQueue.main.async {
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: button, style: .default))
+            host.present(alert, animated: true)
+        }
     }
 }
 

@@ -37,6 +37,7 @@ public final class TransitionOverlayView: UIView {
 
         progressView.translatesAutoresizingMaskIntoConstraints = false
         progressView.progressTintColor = UIColor(red: 142/255, green: 68/255, blue: 173/255, alpha: 1)
+        progressView.isHidden = true   // Android uses 0dp height; the island is the loading indicator
         addSubview(progressView)
 
         errorCard.backgroundColor = .systemBackground
@@ -126,6 +127,7 @@ public final class TransitionOverlayView: UIView {
         isHidden = true
         ambientIsland?.setLoading(false)
         onErrorHidden?()
+        resetFallback()
     }
 
     public func showError(message: String, onRetry: (() -> Void)?) {

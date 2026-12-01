@@ -2,16 +2,18 @@ import UIKit
 import DivKit
 
 public protocol FlareDivActionCallback: AnyObject {
-    func onAction(actionType: String, payload: [String: Any], view: UIView?)
+    func onAction(actionType: String, payload: [String: Any], region: String?, view: UIView?)
     func onClientTask(taskId: String, params: [String: Any])
-    func onClientPlugin(pluginId: String, invocation: [String: Any], view: UIView?)
+    func onClientPlugin(pluginId: String, invocation: [String: Any], region: String?, view: UIView?)
 }
 
 public final class FlareDivActionHandler: DivUrlHandler {
     private weak var callback: FlareDivActionCallback?
+    private let region: String?
 
-    public init(callback: FlareDivActionCallback) {
+    public init(callback: FlareDivActionCallback, region: String? = nil) {
         self.callback = callback
+        self.region = region
     }
 
     public func handle(_ url: URL, sender: AnyObject?) {
@@ -38,7 +40,7 @@ public final class FlareDivActionHandler: DivUrlHandler {
                 payload[item.name] = item.value ?? ""
             }
         }
-        
+
         let pathAction = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let actionType = (payload["flare_action"] as? String)
             ?? (payload["action"] as? String)
@@ -48,7 +50,7 @@ public final class FlareDivActionHandler: DivUrlHandler {
 
         guard let action = actionType, !action.isEmpty else { return }
         payload["flare_action"] = action
-        callback?.onAction(actionType: action, payload: payload, view: view)
+        callback?.onAction(actionType: action, payload: payload, region: region, view: view)
     }
 
     private func handleClientTask(url: URL) {
@@ -104,6 +106,6 @@ public final class FlareDivActionHandler: DivUrlHandler {
         if let c = onCancel { invocation["on_cancel"] = c }
         if let f = expectFields { invocation["expect_fields"] = f }
 
-        callback?.onClientPlugin(pluginId: pluginId, invocation: invocation, view: view)
+        callback?.onClientPlugin(pluginId: pluginId, invocation: invocation, region: region, view: view)
     }
 }

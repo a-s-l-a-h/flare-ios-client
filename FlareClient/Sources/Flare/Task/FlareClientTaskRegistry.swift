@@ -7,8 +7,12 @@ public final class FlareClientTaskRegistry {
     private init() {}
 
     public static func register(_ task: FlareClientTask) {
+        guard !task.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         lock.lock()
         defer { lock.unlock() }
+        if tasks[task.id] != nil {
+            print("[FlareClientTaskRegistry] task '\(task.id)' overridden by app-level registration")
+        }
         tasks[task.id] = task
     }
 

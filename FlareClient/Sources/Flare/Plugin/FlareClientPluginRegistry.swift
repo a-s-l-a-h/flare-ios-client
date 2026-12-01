@@ -7,8 +7,12 @@ public final class FlareClientPluginRegistry {
     private init() {}
 
     public static func register(_ plugin: FlareClientPlugin) {
+        guard !plugin.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         lock.lock()
         defer { lock.unlock() }
+        if plugins[plugin.id] != nil {
+            print("[FlareClientPluginRegistry] plugin '\(plugin.id)' overridden by app-level registration")
+        }
         plugins[plugin.id] = plugin
     }
 

@@ -35,6 +35,7 @@ public final class AmbientIslandView: UIView {
     }
 
     private func setupViews() {
+        isUserInteractionEnabled = false
         backgroundColor = UIColor(red: 16/255, green: 16/255, blue: 23/255, alpha: 0.95)
         layer.cornerRadius = idleHeight / 2
         layer.borderWidth = 1
@@ -130,7 +131,8 @@ public final class AmbientIslandView: UIView {
         isHeroCentered = true
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let superview = self.superview else { return }
-            self.transform = CGAffineTransform(translationX: 0, y: (superview.bounds.height / 2) - 50)
+            let height = superview.bounds.height > 0 ? superview.bounds.height : UIScreen.main.bounds.height
+            self.transform = CGAffineTransform(translationX: 0, y: (height / 2) - 50)
                 .scaledBy(x: 1.15, y: 1.15)
             self.setLoading(true)
         }
